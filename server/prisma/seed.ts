@@ -26,11 +26,14 @@ const REGIONS = [
   { code: '41130', name: '성남시', city: '경기도', lat: 37.42, lng: 127.1265 },
 ];
 
-const ADMINS: { email: string; name: string; role: AdminRole; password: string }[] = [
-  { email: 'admin@talktalk.eumsoft.co.kr', name: '최고관리자', role: 'SUPERADMIN', password: process.env.ADMIN_BOOTSTRAP_PASSWORD ?? 'Admin!2345' },
-  { email: 'moderator@talktalk.eumsoft.co.kr', name: '신고담당', role: 'MODERATOR', password: 'Moderator!2345' },
-  { email: 'support@talktalk.eumsoft.co.kr', name: '고객지원', role: 'SUPPORT', password: 'Support!2345' },
-  { email: 'finance@talktalk.eumsoft.co.kr', name: '정산담당', role: 'FINANCE', password: 'Finance!2345' },
+// 소스에는 비밀번호를 두지 않는다.
+// - 최고관리자: ADMIN_BOOTSTRAP_PASSWORD 환경변수, 없으면 처음 만들 때 무작위 생성 후 1회 출력
+// - 보조 관리자(개발용): SEED_STAFF_PASSWORD 환경변수, 없으면 무작위 생성 후 1회 출력 (운영에서는 항상 잠금)
+const ADMINS: { email: string; name: string; role: AdminRole; password?: string }[] = [
+  { email: 'admin@talktalk.eumsoft.co.kr', name: '최고관리자', role: 'SUPERADMIN', password: process.env.ADMIN_BOOTSTRAP_PASSWORD || undefined },
+  { email: 'moderator@talktalk.eumsoft.co.kr', name: '신고담당', role: 'MODERATOR', password: process.env.SEED_STAFF_PASSWORD || undefined },
+  { email: 'support@talktalk.eumsoft.co.kr', name: '고객지원', role: 'SUPPORT', password: process.env.SEED_STAFF_PASSWORD || undefined },
+  { email: 'finance@talktalk.eumsoft.co.kr', name: '정산담당', role: 'FINANCE', password: process.env.SEED_STAFF_PASSWORD || undefined },
 ];
 
 const DEV_USERS = [
@@ -58,13 +61,18 @@ async function main(): Promise<void> {
     // 운영 환경: 소스에 적힌 기본 비밀번호를 쓰는 보조 관리자 계정은 임의 비밀번호로 잠금
     // (최고관리자가 관리자 웹에서 계정을 새로 발급해 사용)
     const lockDefault = isProduction && admin.role !== 'SUPERADMIN';
-    const passwordHash = hashPassword(lockDefault ? randomBytes(32).toString('hex') : admin.password);
+    const generated = !lockDefault && !admin.password ? randomBytes(12).toString('base64url') : undefined;
+    const passwordHash = hashPassword(lockDefault ? randomBytes(32).toString('hex') : (admin.password ?? generated!));
+    const exists = await prisma.adminUser.findUnique({ where: { email: admin.email }, select: { id: true } });
+    if (!exists && generated) {
+      console.log(`[seed] ${admin.email} 초기 비밀번호(무작위, 이번 한 번만 표시): ${generated} — 로그인 후 바로 바꾸세요.`);
+    }
     await prisma.adminUser.upsert({
       where: { email: admin.email },
       create: { email: admin.email, name: admin.name, role: admin.role, passwordHash },
       // 최고관리자는 ADMIN_BOOTSTRAP_PASSWORD 가 설정돼 있으면 배포 때마다 그 값으로 맞춤
       update:
-        lockDefault || (admin.role === 'SUPERADMIN' && process.env.ADMIN_BOOTSTRAP_PASSWORD)
+        lockDefault || (admin.password && (admin.role === 'SUPERADMIN' || !isProduction))
           ? { name: admin.name, role: admin.role, passwordHash }
           : { name: admin.name, role: admin.role },
     });

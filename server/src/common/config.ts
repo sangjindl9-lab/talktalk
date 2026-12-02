@@ -1,5 +1,6 @@
 import * as fs from 'fs';
 import * as path from 'path';
+import { randomBytes } from 'crypto';
 
 /** .env 로더 (dotenv 의존성 없이 동작) */
 export function loadEnv(): void {
@@ -84,18 +85,28 @@ function readBrand(): BrandConfig {
 
 export const BRAND: BrandConfig = readBrand();
 
+const IS_PROD = (process.env.NODE_ENV ?? 'development') === 'production';
+/** 운영에서 서명 키가 빠졌을 때 공개된 개발용 기본값 대신 무작위 키 사용 (재시작 시 로그인만 풀림) */
+function secretOr(name: string, devDefault: string): string {
+  const v = process.env[name];
+  if (v) return v;
+  if (!IS_PROD) return devDefault;
+  console.warn(`[config] ${name} 환경변수가 없습니다. 임시 무작위 키를 사용합니다 — 배포 변수에 꼭 설정하세요.`);
+  return randomBytes(32).toString('hex');
+}
+
 export const env = {
   nodeEnv: process.env.NODE_ENV ?? 'development',
   isProduction: (process.env.NODE_ENV ?? 'development') === 'production',
   port: Number(process.env.PORT ?? 4000),
   databaseUrl: process.env.DATABASE_URL ?? '',
-  jwtSecret: process.env.JWT_SECRET ?? 'dev-insecure-secret',
+  jwtSecret: secretOr('JWT_SECRET', 'dev-insecure-secret'),
   jwtExpiresInSec: Number(process.env.JWT_EXPIRES_IN_SEC ?? 60 * 60 * 24 * 7),
   adminJwtExpiresInSec: Number(process.env.ADMIN_JWT_EXPIRES_IN_SEC ?? 60 * 60 * 8),
   publicBaseUrl: process.env.PUBLIC_BASE_URL ?? `http://localhost:${process.env.PORT ?? 4000}`,
   storageDriver: process.env.STORAGE_DRIVER ?? 'local',
   storageLocalDir: process.env.STORAGE_LOCAL_DIR ?? './var/storage',
-  storageSecret: process.env.STORAGE_SECRET ?? 'dev-storage-secret',
+  storageSecret: secretOr('STORAGE_SECRET', 'dev-storage-secret'),
   s3: {
     bucket: process.env.S3_BUCKET ?? '',
     region: process.env.S3_REGION ?? 'ap-northeast-2',
@@ -108,7 +119,7 @@ export const env = {
   iapProvider: process.env.IAP_PROVIDER ?? (process.env.NODE_ENV === 'production' ? 'live' : 'mock'),
   identityProvider: process.env.IDENTITY_PROVIDER ?? (process.env.NODE_ENV === 'production' ? '' : 'dev'),
   adminBootstrapEmail: process.env.ADMIN_BOOTSTRAP_EMAIL ?? 'admin@talktalk.eumsoft.co.kr',
-  adminBootstrapPassword: process.env.ADMIN_BOOTSTRAP_PASSWORD ?? 'Admin!2345',
+  adminBootstrapPassword: process.env.ADMIN_BOOTSTRAP_PASSWORD ?? '',
   devAllowed: (process.env.NODE_ENV ?? 'development') !== 'production',
 };
 

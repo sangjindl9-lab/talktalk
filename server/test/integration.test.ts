@@ -20,6 +20,12 @@ function record(id: string, title: string, ok: boolean, detail: string) {
   console.log(`${ok ? '✅' : '❌'} ${id} ${title}\n   ${detail}`);
 }
 
+function requiredEnv(name: string): string {
+  const v = process.env[name];
+  if (!v) throw new Error(`${name} 환경변수가 필요합니다 (시드 때 쓴 값과 같아야 합니다).`);
+  return v;
+}
+
 function assert(cond: unknown, message: string): asserts cond {
   if (!cond) throw new Error(message);
 }
@@ -477,7 +483,7 @@ async function main(): Promise<void> {
     const reportId = report.json.id as string;
 
     const adminLogin = await api('POST', '/admin/auth/login', null, {
-      email: 'admin@talktalk.eumsoft.co.kr', password: 'Admin!2345',
+      email: 'admin@talktalk.eumsoft.co.kr', password: requiredEnv('ADMIN_BOOTSTRAP_PASSWORD'),
     });
     assert(adminLogin.status < 300, `관리자 로그인 실패: ${JSON.stringify(adminLogin.json)}`);
     const adminToken = adminLogin.json.token as string;
@@ -490,7 +496,7 @@ async function main(): Promise<void> {
 
     // 다른 권한(고객지원)은 증거 열람 불가
     const supportLogin = await api('POST', '/admin/auth/login', null, {
-      email: 'support@talktalk.eumsoft.co.kr', password: 'Support!2345',
+      email: 'support@talktalk.eumsoft.co.kr', password: requiredEnv('SEED_STAFF_PASSWORD'),
     });
     const supportView = await api('GET', `/admin/reports/${reportId}`, supportLogin.json.token);
     assert(supportView.status === 403 && supportView.json.code === 'EVIDENCE_FORBIDDEN',

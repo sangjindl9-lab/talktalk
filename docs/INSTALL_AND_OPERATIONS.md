@@ -66,7 +66,8 @@ STORAGE_SECRET=dev-storage-secret
 IAP_PROVIDER=mock
 IDENTITY_PROVIDER=dev
 ADMIN_BOOTSTRAP_EMAIL=admin@talktalk.eumsoft.co.kr
-ADMIN_BOOTSTRAP_PASSWORD=Admin!2345
+ADMIN_BOOTSTRAP_PASSWORD=<직접 정한 긴 비밀번호>
+SEED_STAFF_PASSWORD=<개발용 보조 관리자 비밀번호>
 CORS_ORIGINS=http://localhost:3000,http://localhost:4000
 ```
 
@@ -138,12 +139,14 @@ curl -X POST http://localhost:4000/api/v1/auth/signup \
 
 ### 3.2 관리자 계정 (시드)
 
+비밀번호는 소스·문서에 없습니다. 환경변수로 정하거나, 비워 두면 시드 실행 때 무작위로 만들어 **한 번만** 출력합니다.
+
 | 이메일 | 비밀번호 | 권한 |
 |---|---|---|
-| admin@talktalk.eumsoft.co.kr | `Admin!2345` (환경변수로 변경) | 최고관리자(SUPERADMIN) |
-| moderator@talktalk.eumsoft.co.kr | `Moderator!2345` | 신고·제재(MODERATOR) |
-| support@talktalk.eumsoft.co.kr | `Support!2345` | 고객지원(SUPPORT) |
-| finance@talktalk.eumsoft.co.kr | `Finance!2345` | 정산(FINANCE) |
+| admin@talktalk.eumsoft.co.kr | `ADMIN_BOOTSTRAP_PASSWORD` | 최고관리자(SUPERADMIN) |
+| moderator@talktalk.eumsoft.co.kr | `SEED_STAFF_PASSWORD` (운영에서는 잠김) | 신고·제재(MODERATOR) |
+| support@talktalk.eumsoft.co.kr | `SEED_STAFF_PASSWORD` (운영에서는 잠김) | 고객지원(SUPPORT) |
+| finance@talktalk.eumsoft.co.kr | `SEED_STAFF_PASSWORD` (운영에서는 잠김) | 정산(FINANCE) |
 
 > 운영 배포 시 반드시 비밀번호를 변경하고, `ADMIN_BOOTSTRAP_PASSWORD`는 배포 환경변수로만 주입하세요. 계정 추가는 최고관리자가 `POST /api/v1/admin/accounts`(또는 관리자 웹 계정 화면)로 수행합니다.
 
